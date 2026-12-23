@@ -10,7 +10,6 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
 <body>
@@ -132,7 +131,7 @@
           <div class="etiqueta-marca">POWER WATTS</div>
         </div>
       </div>
-      <p id="qrAviso" class="hint error hidden">⚠️ Não foi possível gerar o QR Code (biblioteca não carregou — verifique a internet). O código da etiqueta continua valendo para digitar.</p>
+      <p id="qrAviso" class="hint error hidden">⚠️ Não foi possível gerar o QR Code desta etiqueta. O código grande da etiqueta continua valendo para digitar.</p>
       <button id="btnImprimir" class="btn primary">🖨️ Imprimir etiqueta</button>
     </div>
     <div class="card">
@@ -186,6 +185,7 @@
 
 <div id="printArea" class="print-only"></div>
 
+<script src="qr.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

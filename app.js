@@ -280,6 +280,15 @@ function excluirProduto(id){
 }
 
 /* ---------- Etiqueta / QR ---------- */
+/* QR 100% LOCAL: gerado pela biblioteca qr.js embutida no app (Kazuhiko Arase, MIT).
+   Nada de CDN nem API externa no caminho do QR — funciona offline, inclusive na impressão. */
+function gerarQrSvg(texto){
+  if(typeof qrcode !== 'function') throw new Error('qr.js não carregou');
+  const qr = qrcode(0, 'M');
+  qr.addData(String(texto));
+  qr.make();
+  return qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
+}
 let etiquetaProdutoId = null;
 function verEtiqueta(id){ trocarAba('cadastro'); const p = state.produtos.find(x=>x.id===id); if(p) mostrarEtiqueta(p); }
 function mostrarEtiqueta(p){
@@ -290,14 +299,18 @@ function mostrarEtiqueta(p){
   const qrBox = $('etiquetaQr'); qrBox.innerHTML = '';
   let ok = false;
   try{
-    if(window.QRCode){ new QRCode(qrBox, { text: p.codigo, width: 110, height: 110, correctLevel: QRCode.CorrectLevel.M }); ok = true; }
+    qrBox.innerHTML = gerarQrSvg(p.codigo);
+    ok = !!qrBox.querySelector('svg path');
   }catch(e){ ok = false; }
   $('qrAviso').classList.toggle('hidden', ok);
   $('etiquetaBox').scrollIntoView({behavior:'smooth'});
 }
 $('btnImprimir').addEventListener('click', ()=>{
   const p = state.produtos.find(x=>x.id===etiquetaProdutoId); if(!p) return;
-  $('printArea').innerHTML = `<div class="etiqueta"><div>${$('etiquetaQr').innerHTML}</div><div class="etiqueta-info"><div class="etiqueta-codigo">${esc(p.codigo)}</div><div>${esc(p.nome)}</div><div class="etiqueta-marca">POWER WATTS</div></div></div>`;
+  /* Gera o QR na hora, direto no HTML de impressão (SVG inline) — nunca copia a prévia. */
+  let qrSvg = '';
+  try{ qrSvg = gerarQrSvg(p.codigo); }catch(e){ qrSvg = ''; }
+  $('printArea').innerHTML = `<div class="etiqueta etiqueta-print"><div class="etiqueta-qr">${qrSvg}</div><div class="etiqueta-info"><div class="etiqueta-codigo">${esc(p.codigo)}</div><div class="etiqueta-nome">${esc(p.nome)}</div><div class="etiqueta-marca">POWER WATTS</div></div></div>`;
   window.print();
 });
 

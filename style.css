@@ -74,6 +74,9 @@ label{font-weight:600;font-size:.95rem;display:block}
 .hint.error{color:var(--red);font-weight:600}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
 .etiqueta{display:flex;gap:14px;align-items:center;border:2px dashed #9fb0c7;border-radius:10px;padding:12px;max-width:340px;background:#fff}
+#etiquetaQr{width:110px;height:110px;flex:none}
+#etiquetaQr svg{width:100%;height:100%;display:block}
+.etiqueta-qr svg{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .etiqueta-codigo{font-size:1.6rem;font-weight:900;color:var(--navy)}
 .etiqueta-marca{color:var(--gold-d);font-weight:800;font-size:.8rem;letter-spacing:1px}
 .kpis{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px}
@@ -87,10 +90,17 @@ label{font-weight:600;font-size:.95rem;display:block}
 .file-btn{display:inline-flex;align-items:center;justify-content:center;flex:1;cursor:pointer}
 .pedido{border-left:6px solid var(--gold-d)}
 .print-only{display:none}
+@page{size:50mm 30mm;margin:0}
 @media print{
   body>*{display:none!important}
   #printArea{display:block!important}
-  #printArea .etiqueta{border:1.5px solid #000;max-width:300px}
+  #printArea .etiqueta-print{width:50mm;height:30mm;max-width:none;box-sizing:border-box;border:0.3mm solid #000;border-radius:0;padding:2mm;gap:3mm;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  #printArea .etiqueta-qr{width:24mm;height:24mm;flex:none}
+  #printArea .etiqueta-qr svg{width:100%;height:100%;display:block}
+  #printArea .etiqueta-info{min-width:0}
+  #printArea .etiqueta-codigo{font-size:15pt;line-height:1.05}
+  #printArea .etiqueta-nome{font-size:8pt;line-height:1.15}
+  #printArea .etiqueta-marca{font-size:7pt}
 }
 
 .btn.confirm.saida{background:var(--red)}
