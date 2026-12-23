@@ -1,0 +1,11 @@
+# rmaxresistencias.com agora abre o Estoque Fácil V2 (Space estoque-facil).
+# A V1 continua no repositório, só deixou de receber o domínio.
+
+# Mantém o robots.txt (noindex) sendo servido neste domínio
+/robots.txt /robots.txt 200!
+
+# Webhook do Asaas sob o domínio real: proxy para a ação webhookasaas do app V2
+/asaas-webhook https://2507e263-d38a-452d-8728-68dbc22ca51f.metaaivm.com/spaces/v2/estoque-facil/actions/webhookasaas 200!
+
+# Todo o resto cai na tela de login do Estoque Fácil V2
+/* https://2507e263-d38a-452d-8728-68dbc22ca51f.metaaivm.com/spaces/v2/estoque-facil/ 302!
