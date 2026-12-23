@@ -1,0 +1,10 @@
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+# Webhook do Asaas: URL pública limpa que repassa para a função
+[[redirects]]
+  from = "/asaas-webhook"
+  to = "/.netlify/functions/asaas-webhook"
+  status = 200
+  force = true
