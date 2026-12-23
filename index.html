@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Estoque Power Watts</title>
+<meta name="theme-color" content="#0a2342">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">PW</span> Estoque <small>Power Watts</small></div>
+  <div id="saveStatus" class="save-status">✓ Salvo</div>
+</header>
+
+<div id="installBanner" class="install-banner hidden">
+  <div>📲 <strong>Instale o app na tela inicial</strong> para abrir o estoque com um toque, como aplicativo.</div>
+  <div class="row">
+    <button id="installBtn" class="btn gold">Instalar o app</button>
+    <button id="installDismiss" class="btn ghost">Agora não</button>
+  </div>
+  <p id="installHint" class="hint hidden">No celular: toque no menu do navegador (⋮ ou Compartilhar) e escolha <strong>"Adicionar à tela inicial"</strong>. Use sempre o ícone instalado — os dados ficam salvos nele.</p>
+</div>
+
+<div id="errorBar" class="error-bar hidden"></div>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="estoque" class="active">📦 Estoque</button>
+  <button data-tab="mover">↕️ Tirar/Colocar</button>
+  <button data-tab="cadastro">➕ Cadastro</button>
+  <button data-tab="pedidos">🏭 Pedidos <span id="pedidosBadge" class="badge hidden">0</span></button>
+  <button data-tab="painel">📊 Ver estoque</button>
+  <button data-tab="promocao">🏷️ Promoção <span id="promoBadge" class="badge hidden">0</span></button>
+</nav>
+
+<main>
+  <!-- ESTOQUE -->
+  <section id="tab-estoque" class="tab-page active">
+    <input id="busca" type="search" placeholder="🔎 Buscar por nome ou código...">
+    <div class="chips">
+      <button class="chip active" data-filter="todos">Todos</button>
+      <button class="chip danger" data-filter="sem">🔴 Sem estoque</button>
+      <button class="chip" data-filter="com">✅ Com estoque</button>
+      <button class="chip" data-filter="parado">⏰ Parado +30 dias</button>
+    </div>
+    <div id="listaProdutos"></div>
+  </section>
+
+  <!-- TIRAR / COLOCAR -->
+  <section id="tab-mover" class="tab-page">
+    <div class="big-toggle">
+      <button id="btnSaida" class="big-btn saida active">📤 TIRAR<br><small>(saída)</small></button>
+      <button id="btnEntrada" class="big-btn entrada">📥 COLOCAR<br><small>(entrada)</small></button>
+    </div>
+    <div class="card">
+      <p class="step-title">1. Qual produto?</p>
+      <div class="row">
+        <button id="btnModoCodigo" class="btn mode active">⌨️ Digitar código</button>
+        <button id="btnModoQr" class="btn mode">📷 Ler QR Code</button>
+      </div>
+      <div id="modoCodigo">
+        <input id="movCodigo" inputmode="numeric" placeholder="Código da etiqueta (ex.: 001)">
+        <button id="btnBuscarCodigo" class="btn primary">Buscar produto</button>
+      </div>
+      <div id="modoQr" class="hidden">
+        <div id="qrReader"></div>
+        <p id="qrErro" class="hint error hidden"></p>
+        <button id="btnPararQr" class="btn ghost hidden">Parar câmera</button>
+      </div>
+      <div id="movProduto" class="produto-box hidden"></div>
+    </div>
+    <div class="card">
+      <p class="step-title">2. Quantidade</p>
+      <div class="qty-row">
+        <button class="qty-btn" data-delta="-1">−</button>
+        <input id="movQtd" type="number" min="1" value="1" inputmode="numeric">
+        <button class="qty-btn" data-delta="1">+</button>
+      </div>
+      <p id="movPreview" class="mov-preview hidden"></p>
+      <button id="btnConfirmarMov" class="btn confirm" disabled>✅ CONFIRMAR</button>
+      <p id="movAviso" class="hint error hidden"></p>
+      <div id="desfazerBox" class="hidden" style="margin-top:10px">
+        <button id="btnDesfazer" class="btn" style="width:100%">↩️ Desfazer última movimentação</button>
+        <p id="desfazerInfo" class="hint"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- CADASTRO -->
+  <section id="tab-cadastro" class="tab-page">
+    <form id="formCadastro" class="card">
+      <input type="hidden" id="fId">
+      <label>Código (curto, da etiqueta) *
+        <input id="fCodigo" required placeholder="Ex.: 001" autocomplete="off">
+      </label>
+      <label>Nome / modelo *
+        <input id="fNome" required placeholder="Ex.: Resistência Gnatus 21L">
+      </label>
+      <label>Descrição completa de produção *
+        <textarea id="fDescricao" required rows="4" placeholder="Medidas, potência, voltagem e detalhes de fabricação..."></textarea>
+      </label>
+      <label>Unidade de contagem
+        <select id="fUnidade">
+          <option value="un">un (peça)</option>
+          <option value="par">par</option>
+          <option value="kit">kit</option>
+          <option value="m">m (metro)</option>
+        </select>
+      </label>
+      <div class="grid3">
+        <label>Qtd atual *<input id="fQtd" type="number" min="0" step="1" required></label>
+        <label>Mínimo *<input id="fMin" type="number" min="0" step="1" required></label>
+        <label>Máximo *<input id="fMax" type="number" min="0" step="1" required></label>
+      </div>
+      <p id="cadErro" class="hint error hidden"></p>
+      <button type="submit" class="btn confirm">💾 SALVAR PRODUTO</button>
+      <button type="button" id="btnCancelarEdicao" class="btn ghost hidden">Cancelar edição</button>
+    </form>
+    <div id="etiquetaBox" class="card hidden">
+      <h3>Etiqueta do produto</h3>
+      <div id="etiquetaPreview" class="etiqueta">
+        <div id="etiquetaQr"></div>
+        <div class="etiqueta-info">
+          <div id="etiquetaCodigo" class="etiqueta-codigo"></div>
+          <div id="etiquetaNome"></div>
+          <div class="etiqueta-marca">POWER WATTS</div>
+        </div>
+      </div>
+      <p id="qrAviso" class="hint error hidden">⚠️ Não foi possível gerar o QR Code (biblioteca não carregou — verifique a internet). O código da etiqueta continua valendo para digitar.</p>
+      <button id="btnImprimir" class="btn primary">🖨️ Imprimir etiqueta</button>
+    </div>
+    <div class="card">
+      <h3>💾 Cópia de segurança (backup)</h3>
+      <p class="hint">Os dados ficam salvos <strong>neste aparelho/navegador</strong>. Exporte uma cópia de tempos em tempos. Entrada oficial: use sempre o <strong>ícone instalado</strong> do app — abrir por outro link pode mostrar uma cópia vazia.</p>
+      <div class="row">
+        <button id="btnExportar" class="btn primary">⬇️ Exportar (arquivo)</button>
+        <button id="btnExportarTexto" class="btn">📋 Exportar (texto)</button>
+      </div>
+      <textarea id="exportTexto" rows="3" class="hidden" readonly placeholder="O texto do backup aparece aqui para copiar"></textarea>
+      <div class="row">
+        <label class="btn file-btn">⬆️ Importar arquivo<input id="fileImport" type="file" accept=".json,application/json" hidden></label>
+        <button id="btnImportarTexto" class="btn">⬆️ Importar texto colado</button>
+      </div>
+      <textarea id="importTexto" rows="3" placeholder="...ou cole aqui o texto do backup e toque em Importar texto colado"></textarea>
+      <p id="backupMsg" class="hint"></p>
+    </div>
+  </section>
+
+  <!-- PEDIDOS -->
+  <section id="tab-pedidos" class="tab-page">
+    <p class="hint">Pedidos gerados <strong>automaticamente</strong> quando o estoque bate no mínimo. Quantidade = máximo − estoque atual (atualiza sozinha enquanto o pedido está aberto).</p>
+    <div id="listaPedidos"></div>
+  </section>
+
+  <!-- PAINEL -->
+  <section id="tab-painel" class="tab-page">
+    <div class="kpis">
+      <div class="kpi"><span id="kpiEntradas">0</span><small>Entraram no mês</small></div>
+      <div class="kpi"><span id="kpiSaidas">0</span><small>Saíram no mês</small></div>
+      <div class="kpi"><span id="kpiProduzidas">0</span><small>Produzidas no mês</small></div>
+    </div>
+    <div class="card">
+      <h3>🏆 Campeões do mês</h3>
+      <div id="campeoes"></div>
+    </div>
+    <div class="card">
+      <h3>📈 Movimentos do mês por produto</h3>
+      <div id="grafico"></div>
+    </div>
+  </section>
+
+  <!-- PROMOÇÃO -->
+  <section id="tab-promocao" class="tab-page">
+    <p class="hint">Produtos com estoque e <strong>30+ dias sem nenhum movimento</strong> (nem entrada, nem saída) — candidatos a promoção para girar a prateleira.</p>
+    <div id="listaPromocao"></div>
+  </section>
+</main>
+
+<div id="toast" class="toast hidden"></div>
+
+<div id="printArea" class="print-only"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
