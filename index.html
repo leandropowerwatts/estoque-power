@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Estoque Power Watts</title>
+<title>Estoque Fácil</title>
 <meta name="theme-color" content="#0a2342">
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest">
@@ -13,176 +13,350 @@
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
 <body>
-<header>
-  <div class="brand"><span class="logo">PW</span> Estoque <small>Power Watts</small></div>
-  <div id="saveStatus" class="save-status">✓ Salvo</div>
-</header>
-
-<div id="installBanner" class="install-banner hidden">
-  <div>📲 <strong>Instale o app na tela inicial</strong> para abrir o estoque com um toque, como aplicativo.</div>
-  <div class="row">
-    <button id="installBtn" class="btn gold">Instalar o app</button>
-    <button id="installDismiss" class="btn ghost">Agora não</button>
-  </div>
-  <p id="installHint" class="hint hidden">No celular: toque no menu do navegador (⋮ ou Compartilhar) e escolha <strong>"Adicionar à tela inicial"</strong>. Use sempre o ícone instalado — os dados ficam salvos nele.</p>
-</div>
 
 <div id="errorBar" class="error-bar hidden"></div>
+<div id="carregando" class="card hidden" style="margin:16px auto;max-width:440px;text-align:center">⏳ Carregando…</div>
 
-<nav class="tabs" id="tabs">
-  <button data-tab="estoque" class="active">📦 Estoque</button>
-  <button data-tab="mover">↕️ Tirar/Colocar</button>
-  <button data-tab="cadastro">➕ Cadastro</button>
-  <button data-tab="pedidos">🏭 Pedidos <span id="pedidosBadge" class="badge hidden">0</span></button>
-  <button data-tab="painel">📊 Ver estoque</button>
-  <button data-tab="promocao">🏷️ Promoção <span id="promoBadge" class="badge hidden">0</span></button>
-</nav>
-
-<main>
-  <!-- ESTOQUE -->
-  <section id="tab-estoque" class="tab-page active">
-    <input id="busca" type="search" placeholder="🔎 Buscar por nome ou código...">
-    <div class="chips">
-      <button class="chip active" data-filter="todos">Todos</button>
-      <button class="chip danger" data-filter="sem">🔴 Sem estoque</button>
-      <button class="chip" data-filter="com">✅ Com estoque</button>
-      <button class="chip" data-filter="parado">⏰ Parado +30 dias</button>
-    </div>
-    <div id="listaProdutos"></div>
-  </section>
-
-  <!-- TIRAR / COLOCAR -->
-  <section id="tab-mover" class="tab-page">
-    <div class="big-toggle">
-      <button id="btnSaida" class="big-btn saida active">📤 TIRAR<br><small>(saída)</small></button>
-      <button id="btnEntrada" class="big-btn entrada">📥 COLOCAR<br><small>(entrada)</small></button>
-    </div>
-    <div class="card">
-      <p class="step-title">1. Qual produto?</p>
-      <div class="row">
-        <button id="btnModoCodigo" class="btn mode active">⌨️ Digitar código</button>
-        <button id="btnModoQr" class="btn mode">📷 Ler QR Code</button>
-      </div>
-      <div id="modoCodigo">
-        <input id="movCodigo" inputmode="numeric" placeholder="Código da etiqueta (ex.: 001)">
-        <button id="btnBuscarCodigo" class="btn primary">Buscar produto</button>
-      </div>
-      <div id="modoQr" class="hidden">
-        <div id="qrReader"></div>
-        <p id="qrErro" class="hint error hidden"></p>
-        <button id="btnPararQr" class="btn ghost hidden">Parar câmera</button>
-      </div>
-      <div id="movProduto" class="produto-box hidden"></div>
-    </div>
-    <div class="card">
-      <p class="step-title">2. Quantidade</p>
-      <div class="qty-row">
-        <button class="qty-btn" data-delta="-1">−</button>
-        <input id="movQtd" type="number" min="1" value="1" inputmode="numeric">
-        <button class="qty-btn" data-delta="1">+</button>
-      </div>
-      <p id="movPreview" class="mov-preview hidden"></p>
-      <button id="btnConfirmarMov" class="btn confirm" disabled>✅ CONFIRMAR</button>
-      <p id="movAviso" class="hint error hidden"></p>
-      <div id="desfazerBox" class="hidden" style="margin-top:10px">
-        <button id="btnDesfazer" class="btn" style="width:100%">↩️ Desfazer última movimentação</button>
-        <p id="desfazerInfo" class="hint"></p>
-      </div>
-    </div>
-  </section>
-
-  <!-- CADASTRO -->
-  <section id="tab-cadastro" class="tab-page">
-    <form id="formCadastro" class="card">
-      <input type="hidden" id="fId">
-      <label>Código (curto, da etiqueta) *
-        <input id="fCodigo" required placeholder="Ex.: 001" autocomplete="off">
+<!-- ============ LOGIN ============ -->
+<section id="tela-login" class="tela">
+  <div class="auth-wrap">
+    <div class="auth-logo"><span class="logo">EF</span></div>
+    <h1 class="auth-title">Estoque Fácil</h1>
+    <p class="auth-sub">Entre para acessar o estoque da sua empresa.</p>
+    <form id="formLogin" class="card">
+      <label>E-mail
+        <input id="loginEmail" type="email" required autocomplete="username" placeholder="voce@suaempresa.com">
       </label>
-      <label>Nome / modelo *
-        <input id="fNome" required placeholder="Ex.: Resistência Gnatus 21L">
+      <label>Senha
+        <input id="loginSenha" type="password" required autocomplete="current-password" placeholder="Sua senha">
       </label>
-      <label>Descrição completa de produção *
-        <textarea id="fDescricao" required rows="4" placeholder="Medidas, potência, voltagem e detalhes de fabricação..."></textarea>
-      </label>
-      <label>Unidade de contagem
-        <select id="fUnidade">
-          <option value="un">un (peça)</option>
-          <option value="par">par</option>
-          <option value="kit">kit</option>
-          <option value="m">m (metro)</option>
-        </select>
-      </label>
-      <div class="grid3">
-        <label>Qtd atual *<input id="fQtd" type="number" min="0" step="1" required></label>
-        <label>Mínimo *<input id="fMin" type="number" min="0" step="1" required></label>
-        <label>Máximo *<input id="fMax" type="number" min="0" step="1" required></label>
-      </div>
-      <p id="cadErro" class="hint error hidden"></p>
-      <button type="submit" class="btn confirm">💾 SALVAR PRODUTO</button>
-      <button type="button" id="btnCancelarEdicao" class="btn ghost hidden">Cancelar edição</button>
+      <p id="loginErro" class="hint error hidden"></p>
+      <button type="submit" class="btn confirm">ENTRAR</button>
     </form>
-    <div id="etiquetaBox" class="card hidden">
-      <h3>Etiqueta do produto</h3>
-      <div id="etiquetaPreview" class="etiqueta">
-        <div id="etiquetaQr"></div>
-        <div class="etiqueta-info">
-          <div id="etiquetaCodigo" class="etiqueta-codigo"></div>
-          <div id="etiquetaNome"></div>
-          <div class="etiqueta-marca">POWER WATTS</div>
+    <button id="btnIrCadastro" class="btn gold" style="width:100%">Criar conta da empresa</button>
+    <button id="linkSetup" class="link-discreto hidden">Configuração inicial do sistema</button>
+  </div>
+</section>
+
+<!-- ============ CADASTRO ============ -->
+<section id="tela-cadastro" class="tela">
+  <div class="auth-wrap">
+    <div class="auth-logo"><span class="logo">EF</span></div>
+    <h1 class="auth-title">Criar conta da empresa</h1>
+    <p class="auth-sub">Preencha os dados. Seu cadastro passa por uma aprovação rápida e você ganha <strong>30 dias grátis</strong> para testar.</p>
+    <form id="formCadastroEmpresa" class="card">
+      <label>Nome da empresa *
+        <input id="cadEmpresa" required placeholder="Ex.: Minha Empresa Ltda">
+      </label>
+      <label>Seu nome (responsável) *
+        <input id="cadResponsavel" required placeholder="Ex.: Maria Silva">
+      </label>
+      <label>WhatsApp
+        <input id="cadWhatsapp" inputmode="tel" placeholder="(00) 90000-0000">
+      </label>
+      <label>CNPJ ou CPF (só números)
+        <input id="cadDocumento" inputmode="numeric" placeholder="Necessário para a cobrança Pix depois do teste">
+      </label>
+      <label>E-mail (será seu login) *
+        <input id="cadEmail" type="email" required autocomplete="username" placeholder="voce@suaempresa.com">
+      </label>
+      <label>Senha *
+        <input id="cadSenha" type="password" required autocomplete="new-password" placeholder="Pelo menos 6 caracteres">
+      </label>
+      <p id="cadEmpresaErro" class="hint error hidden"></p>
+      <button type="submit" class="btn confirm">ENVIAR CADASTRO</button>
+    </form>
+    <div id="cadSucesso" class="card hidden">
+      <p>✅ <strong>Cadastro enviado!</strong></p>
+      <p class="hint">Ele está em análise. Assim que for aprovado, é só entrar com seu e-mail e senha — seu teste grátis de 30 dias começa na aprovação.</p>
+    </div>
+    <button id="btnVoltarLogin1" class="link-discreto">← Voltar para a entrada</button>
+  </div>
+</section>
+
+<!-- ============ SETUP INICIAL ============ -->
+<section id="tela-setup" class="tela">
+  <div class="auth-wrap">
+    <div class="auth-logo"><span class="logo">EF</span></div>
+    <h1 class="auth-title">Configuração inicial</h1>
+    <p class="auth-sub">Crie a conta de gestão do sistema. Esta tela some depois de usada.</p>
+    <form id="formSetup" class="card">
+      <label>Seu nome *
+        <input id="setupNome" required placeholder="Nome do responsável pelo sistema">
+      </label>
+      <label>E-mail *
+        <input id="setupEmail" type="email" required autocomplete="username">
+      </label>
+      <label>Senha *
+        <input id="setupSenha" type="password" required autocomplete="new-password" placeholder="Pelo menos 6 caracteres">
+      </label>
+      <p id="setupErro" class="hint error hidden"></p>
+      <button type="submit" class="btn confirm">CRIAR CONTA DE GESTÃO</button>
+    </form>
+    <button id="btnVoltarLogin2" class="link-discreto">← Voltar para a entrada</button>
+  </div>
+</section>
+
+<!-- ============ AGUARDANDO ============ -->
+<section id="tela-aguardando" class="tela">
+  <div class="auth-wrap">
+    <div class="card" style="text-align:center">
+      <p style="font-size:2rem">⏳</p>
+      <h2 id="aguardandoTitulo">Cadastro em análise</h2>
+      <p id="aguardandoTexto" class="hint">Seu cadastro foi recebido e está aguardando aprovação. Assim que for aprovado, entre de novo — seu teste grátis de 30 dias começa na aprovação.</p>
+      <button id="btnSairAguardando" class="btn primary" style="width:100%">Sair</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ RENOVAÇÃO ============ -->
+<section id="tela-renovacao" class="tela">
+  <header>
+    <div class="brand"><span class="logo">EF</span> Estoque Fácil</div>
+    <button id="btnSairRenovacao" class="btn sair">Sair</button>
+  </header>
+  <main>
+    <div class="card pix-box">
+      <h2>Seu período de teste terminou</h2>
+      <p class="hint">Para continuar usando o Estoque Fácil, pague a mensalidade abaixo com Pix. Assim que o pagamento for confirmado, seu acesso libera <strong>sozinho</strong> — seus dados estão guardados, nada se perde.</p>
+      <p class="pix-valor" id="renovValor">R$ 29,90<span style="font-size:1rem">/mês</span></p>
+      <div id="renovPixArea">
+        <canvas id="pixQrCanvas" width="240" height="240" class="hidden"></canvas>
+        <p id="renovCarregando" class="hint">Gerando seu Pix…</p>
+        <div id="renovCopiaCola" class="hidden">
+          <p class="step-title" style="text-align:left">Pix copia e cola</p>
+          <p class="copia-cola" id="pixPayload"></p>
+          <button id="btnCopiarPix" class="btn primary" style="width:100%">📋 Copiar código Pix</button>
+          <p class="hint">Pagando por este Pix, você também pode autorizar o <strong>Pix Automático</strong> no app do seu banco — aí os próximos meses debitam sozinhos, sem você precisar pagar na mão.</p>
+          <p><a id="pixFaturaLink" href="#" target="_blank" rel="noopener" class="hidden">Abrir a fatura no Asaas</a></p>
+        </div>
+        <p id="renovAviso" class="hint error hidden"></p>
+      </div>
+      <button id="btnJaPaguei" class="btn confirm" style="margin-top:12px">✅ JÁ PAGUEI — VERIFICAR AGORA</button>
+      <button id="btnRecarregarRenov" class="btn ghost" style="width:100%;margin-top:8px">↻ Recarregar</button>
+    </div>
+  </main>
+</section>
+
+<!-- ============ APP DO CLIENTE ============ -->
+<section id="tela-app" class="tela">
+  <header>
+    <div class="brand"><span class="logo">EF</span> Estoque <small id="appEmpresaNome"></small></div>
+    <div class="user-bar">
+      <button id="btnSairApp" class="btn sair">Sair</button>
+    </div>
+  </header>
+  <div id="faixaTrial" class="faixa-trial hidden"></div>
+  <div id="installBanner" class="install-banner hidden">
+    <div>📲 <strong>Instale o app na tela inicial</strong> para abrir o estoque com um toque, como aplicativo.</div>
+    <div class="row">
+      <button id="installBtn" class="btn gold">Instalar o app</button>
+      <button id="installDismiss" class="btn ghost">Agora não</button>
+    </div>
+    <p id="installHint" class="hint hidden">No celular: toque no menu do navegador (⋮ ou Compartilhar) e escolha <strong>"Adicionar à tela inicial"</strong>.</p>
+  </div>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="estoque" class="active">📦 Estoque</button>
+    <button data-tab="mover">↕️ Tirar/Colocar</button>
+    <button data-tab="cadastro">➕ Cadastro</button>
+    <button data-tab="pedidos">🏭 Pedidos <span id="pedidosBadge" class="badge hidden">0</span></button>
+    <button data-tab="painel">📊 Ver estoque</button>
+    <button data-tab="promocao">🏷️ Promoção <span id="promoBadge" class="badge hidden">0</span></button>
+  </nav>
+
+  <main>
+    <section id="tab-estoque" class="tab-page active">
+      <input id="busca" type="search" placeholder="🔎 Buscar por nome ou código...">
+      <div class="chips">
+        <button class="chip active" data-filter="todos">Todos</button>
+        <button class="chip danger" data-filter="sem">🔴 Sem estoque</button>
+        <button class="chip" data-filter="com">✅ Com estoque</button>
+        <button class="chip" data-filter="parado">⏰ Parado +30 dias</button>
+      </div>
+      <div id="listaProdutos"></div>
+    </section>
+
+    <section id="tab-mover" class="tab-page">
+      <div class="big-toggle">
+        <button id="btnSaida" class="big-btn saida active">📤 TIRAR<br><small>(saída)</small></button>
+        <button id="btnEntrada" class="big-btn entrada">📥 COLOCAR<br><small>(entrada)</small></button>
+      </div>
+      <div class="card">
+        <p class="step-title">1. Qual produto?</p>
+        <div class="row">
+          <button id="btnModoCodigo" class="btn mode active">⌨️ Digitar código</button>
+          <button id="btnModoQr" class="btn mode">📷 Ler QR Code</button>
+        </div>
+        <div id="modoCodigo">
+          <input id="movCodigo" placeholder="Código da etiqueta (ex.: A01)">
+          <button id="btnBuscarCodigo" class="btn primary">Buscar produto</button>
+        </div>
+        <div id="modoQr" class="hidden">
+          <div id="qrReader"></div>
+          <p id="qrErro" class="hint error hidden"></p>
+          <button id="btnPararQr" class="btn ghost hidden">Parar câmera</button>
+        </div>
+        <div id="movProduto" class="produto-box hidden"></div>
+      </div>
+      <div class="card">
+        <p class="step-title">2. Quantidade</p>
+        <div class="qty-row">
+          <button class="qty-btn" data-delta="-1">−</button>
+          <input id="movQtd" type="number" min="1" value="1" inputmode="numeric">
+          <button class="qty-btn" data-delta="1">+</button>
+        </div>
+        <p id="movPreview" class="mov-preview hidden"></p>
+        <button id="btnConfirmarMov" class="btn confirm" disabled>✅ CONFIRMAR</button>
+        <p id="movAviso" class="hint error hidden"></p>
+        <div id="desfazerBox" class="hidden" style="margin-top:10px">
+          <button id="btnDesfazer" class="btn" style="width:100%">↩️ Desfazer última movimentação</button>
+          <p id="desfazerInfo" class="hint"></p>
         </div>
       </div>
-      <p id="qrAviso" class="hint error hidden">⚠️ Não foi possível gerar o QR Code desta etiqueta. O código grande da etiqueta continua valendo para digitar.</p>
-      <button id="btnImprimir" class="btn primary">🖨️ Imprimir etiqueta</button>
-    </div>
-    <div class="card">
-      <h3>💾 Cópia de segurança (backup)</h3>
-      <p class="hint">Os dados ficam salvos <strong>neste aparelho/navegador</strong>. Exporte uma cópia de tempos em tempos. Entrada oficial: use sempre o <strong>ícone instalado</strong> do app — abrir por outro link pode mostrar uma cópia vazia.</p>
-      <div class="row">
-        <button id="btnExportar" class="btn primary">⬇️ Exportar (arquivo)</button>
-        <button id="btnExportarTexto" class="btn">📋 Exportar (texto)</button>
-      </div>
-      <textarea id="exportTexto" rows="3" class="hidden" readonly placeholder="O texto do backup aparece aqui para copiar"></textarea>
-      <div class="row">
-        <label class="btn file-btn">⬆️ Importar arquivo<input id="fileImport" type="file" accept=".json,application/json" hidden></label>
-        <button id="btnImportarTexto" class="btn">⬆️ Importar texto colado</button>
-      </div>
-      <textarea id="importTexto" rows="3" placeholder="...ou cole aqui o texto do backup e toque em Importar texto colado"></textarea>
-      <p id="backupMsg" class="hint"></p>
-    </div>
-  </section>
+    </section>
 
-  <!-- PEDIDOS -->
-  <section id="tab-pedidos" class="tab-page">
-    <p class="hint">Pedidos gerados <strong>automaticamente</strong> quando o estoque bate no mínimo. Quantidade = máximo − estoque atual (atualiza sozinha enquanto o pedido está aberto).</p>
-    <div id="listaPedidos"></div>
-  </section>
+    <section id="tab-cadastro" class="tab-page">
+      <form id="formCadastro" class="card">
+        <input type="hidden" id="fId">
+        <label>Código (curto, da etiqueta) *
+          <input id="fCodigo" required placeholder="Ex.: A01" autocomplete="off">
+        </label>
+        <label>Nome / modelo *
+          <input id="fNome" required placeholder="Ex.: Resistência Gnatus 21L">
+        </label>
+        <label>Descrição completa de produção *
+          <textarea id="fDescricao" required rows="4" placeholder="Medidas, potência, voltagem e detalhes de fabricação..."></textarea>
+        </label>
+        <label>Unidade de contagem
+          <select id="fUnidade">
+            <option value="un">un (peça)</option>
+            <option value="par">par</option>
+            <option value="kit">kit</option>
+            <option value="m">m (metro)</option>
+          </select>
+        </label>
+        <div class="grid3">
+          <label>Qtd atual *<input id="fQtd" type="number" min="0" step="1" required></label>
+          <label>Mínimo *<input id="fMin" type="number" min="0" step="1" required></label>
+          <label>Máximo *<input id="fMax" type="number" min="0" step="1" required></label>
+        </div>
+        <p id="cadErro" class="hint error hidden"></p>
+        <button type="submit" class="btn confirm">💾 SALVAR PRODUTO</button>
+        <button type="button" id="btnCancelarEdicao" class="btn ghost hidden">Cancelar edição</button>
+      </form>
 
-  <!-- PAINEL -->
-  <section id="tab-painel" class="tab-page">
+      <div id="etiquetaBox" class="card hidden">
+        <h3>Etiqueta do produto — 50 × 30 mm</h3>
+        <div class="etiqueta-preview-box">
+          <canvas id="etiquetaCanvas" width="788" height="472"></canvas>
+          <p class="hint" style="margin:0">Imagem da etiqueta na resolução da impressora térmica (203 dpi).</p>
+        </div>
+        <p id="qrAviso" class="hint error hidden">⚠️ Não foi possível gerar o QR Code desta etiqueta. O código grande da etiqueta continua valendo para digitar.</p>
+        <div class="etiqueta-acoes">
+          <button id="btnCompartilharEtiqueta" class="btn gold">📲 Enviar pra impressora (app Nelko)</button>
+          <button id="btnBaixarEtiqueta" class="btn">⬇️ Baixar imagem</button>
+          <button id="btnImprimir" class="btn primary">🖨️ Imprimir pelo navegador</button>
+        </div>
+        <p class="hint">Impressora configurada: <strong>Nelko PM260</strong> (térmica Bluetooth). Toque em "Enviar pra impressora", compartilhe a imagem com o aplicativo da Nelko e imprima por lá — é o fluxo dessa impressora.</p>
+      </div>
+
+      <div class="card">
+        <h3>💾 Cópia de segurança (backup)</h3>
+        <p class="hint">Seus dados ficam salvos <strong>no servidor</strong>, na conta da sua empresa — valem em qualquer aparelho. O backup em arquivo é uma cópia extra, para guardar onde quiser.</p>
+        <div class="row">
+          <button id="btnExportar" class="btn primary">⬇️ Exportar (arquivo)</button>
+          <button id="btnExportarTexto" class="btn">📋 Exportar (texto)</button>
+        </div>
+        <textarea id="exportTexto" rows="3" class="hidden" readonly placeholder="O texto do backup aparece aqui para copiar"></textarea>
+        <div class="row">
+          <label class="btn file-btn">⬆️ Importar arquivo<input id="fileImport" type="file" accept=".json,application/json" hidden></label>
+          <button id="btnImportarTexto" class="btn">⬆️ Importar texto colado</button>
+        </div>
+        <textarea id="importTexto" rows="3" placeholder="...ou cole aqui o texto do backup e toque em Importar texto colado"></textarea>
+        <p id="backupMsg" class="hint"></p>
+      </div>
+    </section>
+
+    <section id="tab-pedidos" class="tab-page">
+      <p class="hint">Pedidos gerados <strong>automaticamente</strong> quando o estoque bate no mínimo. Quantidade = máximo − estoque atual (atualiza sozinha enquanto o pedido está aberto).</p>
+      <div id="listaPedidos"></div>
+    </section>
+
+    <section id="tab-painel" class="tab-page">
+      <div class="kpis">
+        <div class="kpi"><span id="kpiEntradas">0</span><small>Entraram no mês</small></div>
+        <div class="kpi"><span id="kpiSaidas">0</span><small>Saíram no mês</small></div>
+        <div class="kpi"><span id="kpiProduzidas">0</span><small>Produzidas no mês</small></div>
+      </div>
+      <div class="card">
+        <h3>🏆 Campeões do mês</h3>
+        <div id="campeoes"></div>
+      </div>
+      <div class="card">
+        <h3>📈 Movimentos do mês por produto</h3>
+        <div id="grafico"></div>
+      </div>
+    </section>
+
+    <section id="tab-promocao" class="tab-page">
+      <p class="hint">Produtos com estoque e <strong>30+ dias sem nenhum movimento</strong> (nem entrada, nem saída) — candidatos a promoção para girar a prateleira.</p>
+      <div id="listaPromocao"></div>
+    </section>
+  </main>
+</section>
+
+<!-- ============ PAINEL DE GESTÃO ============ -->
+<section id="tela-admin" class="tela">
+  <header>
+    <div class="brand"><span class="logo">EF</span> Estoque Fácil <small>Gestão</small></div>
+    <button id="btnSairAdmin" class="btn sair">Sair</button>
+  </header>
+  <main>
     <div class="kpis">
-      <div class="kpi"><span id="kpiEntradas">0</span><small>Entraram no mês</small></div>
-      <div class="kpi"><span id="kpiSaidas">0</span><small>Saíram no mês</small></div>
-      <div class="kpi"><span id="kpiProduzidas">0</span><small>Produzidas no mês</small></div>
+      <div class="kpi"><span id="admTotal">0</span><small>Empresas cadastradas</small></div>
+      <div class="kpi"><span id="admTrial">0</span><small>Em teste grátis</small></div>
+      <div class="kpi"><span id="admAtivas">0</span><small>Assinaturas ativas</small></div>
     </div>
-    <div class="card">
-      <h3>🏆 Campeões do mês</h3>
-      <div id="campeoes"></div>
+    <div class="kpis" style="grid-template-columns:1fr 1fr">
+      <div class="kpi"><span id="admPendentes">0</span><small>Aguardando aprovação</small></div>
+      <div class="kpi"><span id="admPausadas">0</span><small>Pausadas / vencidas</small></div>
     </div>
-    <div class="card">
-      <h3>📈 Movimentos do mês por produto</h3>
-      <div id="grafico"></div>
-    </div>
-  </section>
 
-  <!-- PROMOÇÃO -->
-  <section id="tab-promocao" class="tab-page">
-    <p class="hint">Produtos com estoque e <strong>30+ dias sem nenhum movimento</strong> (nem entrada, nem saída) — candidatos a promoção para girar a prateleira.</p>
-    <div id="listaPromocao"></div>
-  </section>
-</main>
+    <div class="card">
+      <h3>📝 Cadastros aguardando aprovação</h3>
+      <div id="admListaPendentes"></div>
+    </div>
+
+    <div class="card">
+      <h3>🏢 Empresas</h3>
+      <div id="admListaEmpresas" style="overflow-x:auto"></div>
+    </div>
+
+    <div class="card">
+      <h3>💲 Preço da mensalidade</h3>
+      <label>Valor (R$)
+        <input id="admPreco" type="number" min="1" step="0.01" inputmode="decimal">
+      </label>
+      <p class="hint">Vale para os próximos cadastros e ciclos. Quem já assinou mantém o preço do ciclo atual.</p>
+      <button id="btnSalvarPreco" class="btn primary" style="width:100%">Salvar preço</button>
+      <p id="admPrecoMsg" class="hint"></p>
+    </div>
+
+    <div class="card">
+      <h3>💳 Cobrança automática (Asaas)</h3>
+      <p class="hint">Status: <strong id="admGatewayStatus">—</strong></p>
+      <label>Chave de API do Asaas (produção)
+        <input id="admAsaasChave" type="password" placeholder="Cole a chave aqui — ela fica só no servidor" autocomplete="off">
+      </label>
+      <button id="btnSalvarAsaas" class="btn primary" style="width:100%">Salvar chave</button>
+      <button id="btnReconciliar" class="btn" style="width:100%;margin-top:8px">↻ Conferir pagamentos agora</button>
+      <p id="admAsaasMsg" class="hint"></p>
+    </div>
+  </main>
+</section>
 
 <div id="toast" class="toast hidden"></div>
-
 <div id="printArea" class="print-only"></div>
 
 <script src="qr.js"></script>
