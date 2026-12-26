@@ -140,3 +140,11 @@ table.lista th{color:var(--muted);font-size:.8rem;text-transform:uppercase;lette
 .etiqueta-preview-box{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .admin-acoes{display:flex;gap:6px;flex-wrap:wrap}
 .admin-acoes .btn{padding:7px 10px;min-height:40px;font-size:.85rem}
+
+/* ===== Novidades 26/12/2026: aba Início e aba Avisos ===== */
+.hero-card{text-align:center}
+.hero-img{width:100%;max-width:430px;height:auto;display:block;margin:0 auto}
+.hero-texto{color:#33475e;font-size:1rem;line-height:1.5;margin:12px 0 2px}
+.atalhos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.atalho{min-height:56px;font-size:1.02rem}
+.produto.aviso{border-left-color:#7d3c98;background:#faf3ff}

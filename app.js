@@ -10,6 +10,7 @@ let situacao = null;      // minha_situacao()
 let produtos = [];
 let pedidos = [];
 let movimentosMes = [];
+let avisos = [];
 let movTipo = 'saida';
 let movProdutoId = null;
 let filtroAtual = 'todos';
@@ -93,7 +94,7 @@ async function entrar(email, senha){
 }
 async function sair(){
   try{ if(sessao && sessao.token) await rpc('logout', { p_token: sessao.token }); }catch(e){}
-  limparSessao(); situacao = null; produtos = []; pedidos = []; movimentosMes = [];
+  limparSessao(); situacao = null; produtos = []; pedidos = []; movimentosMes = []; avisos = [];
   mostrarTela('tela-login');
   verificarSetup();
 }
@@ -132,6 +133,7 @@ async function rotear(){
     faixa.classList.remove('hidden');
   } else faixa.classList.add('hidden');
   mostrarTela('tela-app');
+  trocarAba('inicio');
   await recarregarTudo();
 }
 
@@ -188,14 +190,16 @@ $('formCadastroEmpresa').addEventListener('submit', async e => {
 /* ---------- dados do app ---------- */
 async function recarregarTudo(){
   try{
-    const [prods, peds, movs] = await Promise.all([
+    const [prods, peds, movs, avs] = await Promise.all([
       rpc('listar_produtos'),
       rpc('listar_pedidos'),
-      rpc('listar_movimentos_mes')
+      rpc('listar_movimentos_mes'),
+      rpc('listar_avisos')
     ]);
     produtos = (prods || []).slice().sort((a, b) => a.codigo.localeCompare(b.codigo, undefined, { numeric: true }));
     pedidos = peds || [];
     movimentosMes = movs || [];
+    avisos = avs || [];
     renderAll();
   }catch(e){
     if(/Sessão expirada/i.test(e.message || '')){ limparSessao(); mostrarTela('tela-login'); verificarSetup(); return; }
@@ -213,6 +217,8 @@ function badges(){
   const promo = produtosPromocao().length;
   $('promoBadge').textContent = promo;
   $('promoBadge').classList.toggle('hidden', !promo);
+  $('avisosBadge').textContent = avisos.length;
+  $('avisosBadge').classList.toggle('hidden', !avisos.length);
 }
 function statusTags(p){
   let tags = '';
@@ -292,7 +298,40 @@ function renderPromocao(){
       <div class="desc">${esc(p.descricao)}</div>
     </div>`).join('');
 }
-function renderAll(){ renderEstoque(); renderPedidos(); renderPainel(); renderPromocao(); badges(); }
+function renderInicio(){
+  $('iniProdutos').textContent = produtos.length;
+  $('iniPedidos').textContent = pedidos.length;
+  $('iniParados').textContent = avisos.length;
+}
+function renderAvisos(){
+  const box = $('listaAvisos');
+  if(!avisos.length){ box.innerHTML = '<div class="card"><p>✅ Nenhum produto parado há 90 dias ou mais. Tudo vendendo!</p></div>'; return; }
+  box.innerHTML = avisos.map(a => `
+    <div class="produto aviso">
+      <div class="top"><span><span class="cod">${esc(a.codigo)}</span> <span class="nome">${esc(a.nome)}</span></span><span class="tag parado">⏰ ${a.dias_sem_saida} DIAS</span></div>
+      <div class="meta">🔔 Nenhuma saída há ${a.dias_sem_saida} dias · Estoque atual: ${a.qtd} ${esc(a.unidade || 'un')}</div>
+      <div class="desc">💡 Produto parado é dinheiro parado: ele não vende há 3 meses ou mais. Sugestão: faça uma <strong>promoção</strong> para girar, <strong>retrabalhe</strong> o produto — ou <strong>pare de manter estoque</strong> dele, porque não está vendendo.</div>
+      <div class="acoes">
+        <button class="btn" data-action="ver-produto" data-codigo="${esc(a.codigo)}">📦 Ver produto</button>
+        <button class="btn" data-action="dispensar-aviso" data-id="${a.produto_id}">🔕 Dispensar aviso</button>
+      </div>
+    </div>`).join('');
+}
+function verProdutoEstoque(codigo){
+  filtroAtual = 'todos';
+  document.querySelectorAll('.chip').forEach(x => x.classList.toggle('active', x.dataset.filter === 'todos'));
+  $('busca').value = codigo;
+  trocarAba('estoque');
+  renderEstoque();
+}
+async function dispensarAviso(produtoId){
+  try{
+    await rpc('dispensar_aviso', { p_produto: produtoId });
+    await recarregarTudo();
+    toast('🔕 Aviso dispensado. Ele só volta se passarem mais 30 dias sem saída.');
+  }catch(err){ showError(msgErro(err)); }
+}
+function renderAll(){ renderInicio(); renderEstoque(); renderPedidos(); renderPainel(); renderPromocao(); renderAvisos(); badges(); }
 
 /* ---------- Cadastro de produto ---------- */
 function validarCadastro(){
@@ -674,6 +713,12 @@ document.addEventListener('click', e => {
   else if(action === 'etiqueta') verEtiqueta(id);
   else if(action === 'excluir') excluirProduto(id);
   else if(action === 'peca-pronta') pecaPronta(id);
+  else if(action === 'ver-produto') verProdutoEstoque(b.dataset.codigo);
+  else if(action === 'dispensar-aviso') dispensarAviso(id);
+});
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-goto]');
+  if(g) trocarAba(g.dataset.goto);
 });
 function trocarAba(nome){
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === nome));
