@@ -483,6 +483,22 @@ function mostrarFotoPreview(src){
   if(src){ $('fotoPreview').src = src; $('fotoBox').classList.remove('hidden'); }
   else { $('fotoPreview').removeAttribute('src'); $('fotoBox').classList.add('hidden'); }
 }
+/* ===== Foto ampliada (lightbox): tocar numa miniatura do Estoque/Relatório abre a foto inteira grande ===== */
+function abrirFotoAmpliada(src){
+  if(!src) return;
+  $('fotoLightboxImg').src = src;
+  $('fotoLightbox').classList.remove('hidden');
+}
+function fecharFotoAmpliada(){
+  $('fotoLightbox').classList.add('hidden');
+  $('fotoLightboxImg').removeAttribute('src');
+}
+document.addEventListener('click', e => {
+  const mini = e.target && e.target.closest ? e.target.closest('img.foto-mini') : null;
+  if(mini) abrirFotoAmpliada(mini.getAttribute('src'));
+});
+$('fotoLightboxFechar').addEventListener('click', fecharFotoAmpliada);
+$('fotoLightbox').addEventListener('click', e => { if(e.target === e.currentTarget) fecharFotoAmpliada(); });
 function limparFotoForm(){
   fotoNova = null; fotoRemovida = false;
   $('fFoto').value = '';
