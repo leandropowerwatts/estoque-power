@@ -18,6 +18,11 @@ let html5Qr = null;
 let deferredInstall = null;
 let etiquetaProduto = null;
 let ultimoMovimentoFeito = null;
+let relatorio = null;         // relatorio_mes() do mês selecionado
+let relAno = null, relMes = null;
+let colaboradoresInfo = null; // listar_colaboradores() (só o dono)
+let fotoNova = null;          // data URL da foto escolhida no cadastro (null = sem mudança)
+let fotoRemovida = false;     // true = tirar a foto atual ao salvar
 
 /* ---------- utilidades ---------- */
 const $ = id => document.getElementById(id);
@@ -95,6 +100,7 @@ async function entrar(email, senha){
 async function sair(){
   try{ if(sessao && sessao.token) await rpc('logout', { p_token: sessao.token }); }catch(e){}
   limparSessao(); situacao = null; produtos = []; pedidos = []; movimentosMes = []; avisos = [];
+  relatorio = null; relAno = null; relMes = null; colaboradoresInfo = null; limparFotoForm();
   mostrarTela('tela-login');
   verificarSetup();
 }
@@ -126,6 +132,8 @@ async function rotear(){
   if(est === 'pausada' || est === 'cancelada'){ mostrarTela('tela-renovacao'); carregarRenovacao(); return; }
   // trial ou ativa
   $('appEmpresaNome').textContent = situacao.empresa ? situacao.empresa.nome_empresa : '';
+  // a área de Colaboradores só existe para o dono da empresa
+  $('tabBtnColaboradores').classList.toggle('hidden', situacao.tipo === 'colaborador');
   const faixa = $('faixaTrial');
   if(est === 'trial' && situacao.assinatura.dias_trial_restantes != null){
     const d = situacao.assinatura.dias_trial_restantes;
@@ -201,6 +209,9 @@ async function recarregarTudo(){
     movimentosMes = movs || [];
     avisos = avs || [];
     renderAll();
+    // relatório e colaboradores são complementos: se falharem, o app segue
+    carregarRelatorio().catch(() => {});
+    if(situacao && situacao.tipo !== 'colaborador') carregarColaboradores().catch(() => {});
   }catch(e){
     if(/Sessão expirada/i.test(e.message || '')){ limparSessao(); mostrarTela('tela-login'); verificarSetup(); return; }
     showError(msgErro(e));
@@ -238,7 +249,7 @@ function renderEstoque(){
   if(!lista.length){ box.innerHTML = '<div class="card"><p class="hint">Nenhum produto encontrado.</p></div>'; return; }
   box.innerHTML = lista.map(p => `
     <div class="produto ${p.qtd === 0 ? 'sem' : (p.qtd <= p.minimo ? 'minimo' : '')}">
-      <div class="top"><span><span class="cod">${esc(p.codigo)}</span> <span class="nome">${esc(p.nome)}</span></span><span class="qtd">${p.qtd} ${esc(p.unidade || 'un')}</span></div>
+      <div class="top"><span class="ident">${p.foto ? `<img class="foto-mini" src="${esc(p.foto)}" alt="">` : ''}<span><span class="cod">${esc(p.codigo)}</span> <span class="nome">${esc(p.nome)}</span></span></span><span class="qtd">${p.qtd} ${esc(p.unidade || 'un')}</span></div>
       <div class="meta">Mín: ${p.minimo} · Máx: ${p.maximo} · Último movimento: há ${diasSemMovimento(p)} dia(s) ${statusTags(p)}</div>
       <div class="desc">${esc(p.descricao)}</div>
       <div class="acoes">
@@ -333,6 +344,104 @@ async function dispensarAviso(produtoId){
 }
 function renderAll(){ renderInicio(); renderEstoque(); renderPedidos(); renderPainel(); renderPromocao(); renderAvisos(); badges(); }
 
+/* ---------- Relatório do mês ---------- */
+const MESES_NOMES = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function mesAtualRef(){ const d = new Date(); return { ano: d.getFullYear(), mes: d.getMonth() + 1 }; }
+async function carregarRelatorio(){
+  if(relAno === null){ const a = mesAtualRef(); relAno = a.ano; relMes = a.mes; }
+  relatorio = await rpc('relatorio_mes', { p_ano: relAno, p_mes: relMes });
+  renderRelatorio();
+}
+function renderRelatorio(){
+  $('relRotulo').textContent = MESES_NOMES[relMes - 1] + ' de ' + relAno;
+  const a = mesAtualRef();
+  $('relSeguinte').disabled = relAno > a.ano || (relAno === a.ano && relMes >= a.mes);
+  if(!relatorio) return;
+  $('relEntradas').textContent = relatorio.total_entradas || 0;
+  $('relSaidas').textContent = relatorio.total_saidas || 0;
+  $('relProducao').textContent = relatorio.total_producao || 0;
+  const top = relatorio.top_saidas || [];
+  $('relTopSaidas').innerHTML = top.length ? top.map((t, i) => `
+    <div class="rel-linha">
+      <span class="rel-pos">${i + 1}º</span>
+      ${t.foto ? `<img class="foto-mini" src="${esc(t.foto)}" alt="">` : ''}
+      <span class="info"><span class="cod">${esc(t.codigo)}</span> <span class="nome">${esc(t.nome)}</span><br><small class="hint">${t.num_saidas} saída(s) no mês</small></span>
+      <span class="num">${t.total_saida} ${esc(t.unidade || 'un')}</span>
+    </div>`).join('') : '<p class="hint">Nenhuma saída neste mês.</p>';
+  const sem = relatorio.sem_movimento || [];
+  $('relSemMovimento').innerHTML = sem.length ? sem.map(p => `
+    <div class="rel-linha">
+      ${p.foto ? `<img class="foto-mini" src="${esc(p.foto)}" alt="">` : ''}
+      <span class="info"><span class="cod">${esc(p.codigo)}</span> <span class="nome">${esc(p.nome)}</span><br><small class="hint">Último movimento: há ${diasSemMovimento({ ultimo_movimento_em: p.ultimo_movimento_em, criado_em: p.ultimo_movimento_em })} dia(s)</small></span>
+      <span class="num">${p.qtd} ${esc(p.unidade || 'un')}</span>
+    </div>`).join('') : '<p class="hint">Todos os produtos se moveram neste mês. 🎉</p>';
+}
+$('relAnterior').addEventListener('click', () => {
+  relMes--; if(relMes < 1){ relMes = 12; relAno--; }
+  carregarRelatorio().catch(e => showError(msgErro(e)));
+});
+$('relSeguinte').addEventListener('click', () => {
+  const a = mesAtualRef();
+  if(relAno === a.ano && relMes >= a.mes) return;
+  relMes++; if(relMes > 12){ relMes = 1; relAno++; }
+  carregarRelatorio().catch(e => showError(msgErro(e)));
+});
+
+/* ---------- Colaboradores (só o dono) ---------- */
+async function carregarColaboradores(){
+  colaboradoresInfo = await rpc('listar_colaboradores');
+  renderColaboradores();
+}
+function renderColaboradores(){
+  const box = $('listaColaboradores');
+  if(!colaboradoresInfo){ box.innerHTML = ''; $('colContagem').textContent = ''; return; }
+  $('colContagem').textContent = 'Usuários da empresa: ' + colaboradoresInfo.total + ' de ' + colaboradoresInfo.limite + ' (você + colaboradores).';
+  const lista = colaboradoresInfo.colaboradores || [];
+  if(!lista.length){
+    box.innerHTML = '<div class="card"><p class="hint">Nenhum colaborador ainda. Cadastre o primeiro no formulário abaixo.</p></div>';
+    return;
+  }
+  box.innerHTML = lista.map(c => `
+    <div class="produto">
+      <div class="top"><span class="nome">${esc(c.nome)}</span><span class="tag minimo">COLABORADOR</span></div>
+      <div class="meta">👤 Login: ${esc(c.email)}</div>
+      <div class="acoes">
+        <button class="btn" data-action="senha-colaborador" data-id="${c.id}">🔑 Trocar senha</button>
+        <button class="btn" data-action="remover-colaborador" data-id="${c.id}">🗑️ Remover</button>
+      </div>
+    </div>`).join('');
+}
+$('formColaborador').addEventListener('submit', async e => {
+  e.preventDefault();
+  const erro = $('colErro'); erro.classList.add('hidden');
+  try{
+    await rpc('criar_colaborador', {
+      p_nome: $('colNome').value, p_email: $('colEmail').value, p_senha: $('colSenha').value
+    });
+    $('formColaborador').reset();
+    await carregarColaboradores();
+    toast('👥 Colaborador adicionado. Ele já pode entrar com o e-mail e a senha criados.');
+  }catch(err){ erro.textContent = '⚠️ ' + msgErro(err); erro.classList.remove('hidden'); }
+});
+async function removerColaborador(id){
+  const c = (colaboradoresInfo && colaboradoresInfo.colaboradores || []).find(x => x.id === id); if(!c) return;
+  if(!confirm('Remover o colaborador "' + c.nome + '" (' + c.email + ')? Ele perde o acesso na hora.')) return;
+  try{
+    await rpc('remover_colaborador', { p_usuario: id });
+    await carregarColaboradores();
+    toast('Colaborador removido.');
+  }catch(err){ showError(msgErro(err)); }
+}
+async function trocarSenhaColaborador(id){
+  const c = (colaboradoresInfo && colaboradoresInfo.colaboradores || []).find(x => x.id === id); if(!c) return;
+  const nova = prompt('Nova senha para "' + c.nome + '" (pelo menos 6 caracteres):');
+  if(!nova) return;
+  try{
+    await rpc('trocar_senha_colaborador', { p_usuario: id, p_senha: nova });
+    toast('🔑 Senha trocada. O colaborador entra de novo com a senha nova.');
+  }catch(err){ showError(msgErro(err)); }
+}
+
 /* ---------- Cadastro de produto ---------- */
 function validarCadastro(){
   const codigo = $('fCodigo').value.trim();
@@ -351,6 +460,48 @@ function validarCadastro(){
   erro.classList.add('hidden');
   return { codigo, nome, descricao, qtd, min, max, idEdicao: $('fId').value || null };
 }
+/* foto do produto: reduz no aparelho para no máx. 200px (JPEG leve) antes de enviar */
+function processarFotoProduto(file){
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const max = 200;
+      const escala = Math.min(1, max / Math.max(img.width, img.height));
+      const w = Math.max(1, Math.round(img.width * escala));
+      const h = Math.max(1, Math.round(img.height * escala));
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      cv.getContext('2d').drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      resolve(cv.toDataURL('image/jpeg', 0.72));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Não consegui ler essa imagem.')); };
+    img.src = url;
+  });
+}
+function mostrarFotoPreview(src){
+  if(src){ $('fotoPreview').src = src; $('fotoBox').classList.remove('hidden'); }
+  else { $('fotoPreview').removeAttribute('src'); $('fotoBox').classList.add('hidden'); }
+}
+function limparFotoForm(){
+  fotoNova = null; fotoRemovida = false;
+  $('fFoto').value = '';
+  mostrarFotoPreview(null);
+}
+$('fFoto').addEventListener('change', async e => {
+  const f = e.target.files[0]; if(!f) return;
+  try{
+    fotoNova = await processarFotoProduto(f);
+    fotoRemovida = false;
+    mostrarFotoPreview(fotoNova);
+  }catch(err){ toast('⚠️ ' + err.message, 3600); }
+  e.target.value = '';
+});
+$('btnRemoverFoto').addEventListener('click', () => {
+  fotoNova = null; fotoRemovida = true;
+  $('fFoto').value = '';
+  mostrarFotoPreview(null);
+});
 $('formCadastro').addEventListener('submit', async e => {
   e.preventDefault();
   const v = validarCadastro(); if(!v) return;
@@ -359,10 +510,16 @@ $('formCadastro').addEventListener('submit', async e => {
       p_id: v.idEdicao, p_codigo: v.codigo, p_nome: v.nome, p_descricao: v.descricao,
       p_unidade: $('fUnidade').value, p_qtd: v.qtd, p_min: v.min, p_max: v.max
     });
+    // foto é um complemento: se ela falhar, o produto continua salvo
+    if(fotoNova || fotoRemovida){
+      try{ await rpc('salvar_foto_produto', { p_id: prod.id, p_foto: fotoNova || '' }); }
+      catch(errFoto){ toast('⚠️ Produto salvo, mas a foto não entrou: ' + msgErro(errFoto), 4200); }
+    }
     await recarregarTudo();
     mostrarEtiqueta(prod);
     toast('💾 Produto "' + prod.nome + '" salvo. Etiqueta pronta abaixo.');
     $('formCadastro').reset(); $('fId').value = ''; $('btnCancelarEdicao').classList.add('hidden');
+    limparFotoForm();
   }catch(err){
     const erro = $('cadErro'); erro.textContent = '⚠️ ' + msgErro(err); erro.classList.remove('hidden');
   }
@@ -372,10 +529,12 @@ function editarProduto(id){
   $('fId').value = p.id; $('fCodigo').value = p.codigo; $('fNome').value = p.nome;
   $('fDescricao').value = p.descricao; $('fQtd').value = p.qtd; $('fMin').value = p.minimo; $('fMax').value = p.maximo;
   $('fUnidade').value = p.unidade || 'un';
+  fotoNova = null; fotoRemovida = false; $('fFoto').value = '';
+  mostrarFotoPreview(p.foto || null);
   $('btnCancelarEdicao').classList.remove('hidden');
   trocarAba('cadastro'); window.scrollTo({ top: 0, behavior: 'smooth' });
 }
-$('btnCancelarEdicao').addEventListener('click', () => { $('formCadastro').reset(); $('fId').value = ''; $('btnCancelarEdicao').classList.add('hidden'); });
+$('btnCancelarEdicao').addEventListener('click', () => { $('formCadastro').reset(); $('fId').value = ''; $('btnCancelarEdicao').classList.add('hidden'); limparFotoForm(); });
 async function excluirProduto(id){
   const p = produtos.find(x => x.id === id); if(!p) return;
   if(!confirm('Excluir "' + p.nome + '" do estoque? Essa ação não tem volta (o histórico dele também sai).')) return;
@@ -715,6 +874,8 @@ document.addEventListener('click', e => {
   else if(action === 'peca-pronta') pecaPronta(id);
   else if(action === 'ver-produto') verProdutoEstoque(b.dataset.codigo);
   else if(action === 'dispensar-aviso') dispensarAviso(id);
+  else if(action === 'remover-colaborador') removerColaborador(id);
+  else if(action === 'senha-colaborador') trocarSenhaColaborador(id);
 });
 document.addEventListener('click', e => {
   const g = e.target.closest('[data-goto]');
@@ -724,6 +885,8 @@ function trocarAba(nome){
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === nome));
   document.querySelectorAll('.tab-page').forEach(s => s.classList.toggle('active', s.id === 'tab-' + nome));
   if(nome !== 'mover') pararQr();
+  if(nome === 'relatorio') carregarRelatorio().catch(() => {});
+  if(nome === 'colaboradores') carregarColaboradores().catch(() => {});
   window.scrollTo({ top: 0 });
 }
 document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => trocarAba(b.dataset.tab)));

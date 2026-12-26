@@ -148,3 +148,15 @@ table.lista th{color:var(--muted);font-size:.8rem;text-transform:uppercase;lette
 .atalhos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
 .atalho{min-height:56px;font-size:1.02rem}
 .produto.aviso{border-left-color:#7d3c98;background:#faf3ff}
+
+/* ===== Novidades 26/12/2026 (2): Relatório, foto do produto e Colaboradores ===== */
+.ident{display:flex;gap:10px;align-items:center;min-width:0}
+.foto-mini{width:44px;height:44px;object-fit:cover;border-radius:10px;flex:none;background:#e3e9f2}
+.foto-preview{max-width:140px;max-height:140px;border-radius:12px;display:block;border:1.5px solid #c3cedd}
+.rel-linha{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #e3e9f2}
+.rel-linha:last-child{border-bottom:none}
+.rel-linha .info{flex:1;min-width:0}
+.rel-linha .info .cod{background:var(--navy);color:var(--gold);font-weight:800;border-radius:6px;padding:1px 8px;font-size:.9rem}
+.rel-linha .info .nome{font-weight:700}
+.rel-linha .num{font-weight:900;font-size:1.08rem;white-space:nowrap}
+.rel-pos{font-weight:900;color:var(--gold-d);font-size:1.05rem;min-width:30px}

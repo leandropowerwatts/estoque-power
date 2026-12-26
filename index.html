@@ -163,6 +163,8 @@
     <button data-tab="cadastro">➕ Cadastro</button>
     <button data-tab="pedidos">🏭 Pedidos <span id="pedidosBadge" class="badge hidden">0</span></button>
     <button data-tab="avisos">🔔 Avisos <span id="avisosBadge" class="badge hidden">0</span></button>
+    <button data-tab="relatorio">📊 Relatório</button>
+    <button data-tab="colaboradores" id="tabBtnColaboradores" class="hidden">👥 Colaboradores</button>
     <button data-tab="painel">📊 Ver estoque</button>
     <button data-tab="promocao">🏷️ Promoção <span id="promoBadge" class="badge hidden">0</span></button>
   </nav>
@@ -256,6 +258,15 @@
             <option value="m">m (metro)</option>
           </select>
         </label>
+        <label>Foto do produto (opcional)
+          <input id="fFoto" type="file" accept="image/*">
+        </label>
+        <div id="fotoBox" class="hidden" style="margin-bottom:10px">
+          <img id="fotoPreview" class="foto-preview" alt="Foto do produto">
+          <div class="row" style="margin-top:6px">
+            <button type="button" id="btnRemoverFoto" class="btn">🗑️ Remover foto</button>
+          </div>
+        </div>
         <div class="grid3">
           <label>Qtd atual *<input id="fQtd" type="number" min="0" step="1" required></label>
           <label>Mínimo *<input id="fMin" type="number" min="0" step="1" required></label>
@@ -306,6 +317,47 @@
     <section id="tab-avisos" class="tab-page">
       <p class="hint">Avisos <strong>automáticos</strong>: produto <strong>sem nenhuma saída há 90 dias ou mais</strong> aparece aqui sozinho — mesmo com estoque zerado, porque o problema é não vender. Dispensar o aviso faz ele sumir; ele só volta se passarem mais 30 dias sem saída.</p>
       <div id="listaAvisos"></div>
+    </section>
+
+    <section id="tab-relatorio" class="tab-page">
+      <div class="row" style="align-items:center;margin-bottom:12px">
+        <button id="relAnterior" class="btn" style="flex:0 1 auto">◀ Anterior</button>
+        <strong id="relRotulo" style="flex:1;text-align:center;font-size:1.05rem">Mês atual</strong>
+        <button id="relSeguinte" class="btn" style="flex:0 1 auto">Seguinte ▶</button>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><span id="relEntradas">0</span><small>Entraram no mês</small></div>
+        <div class="kpi"><span id="relSaidas">0</span><small>Saíram no mês</small></div>
+        <div class="kpi"><span id="relProducao">0</span><small>Produzidas no mês</small></div>
+      </div>
+      <div class="card">
+        <h3>🏆 Produtos que mais saíram</h3>
+        <div id="relTopSaidas"></div>
+      </div>
+      <div class="card">
+        <h3>💤 Sem movimento no mês</h3>
+        <div id="relSemMovimento"></div>
+      </div>
+    </section>
+
+    <section id="tab-colaboradores" class="tab-page">
+      <p class="hint">Sua equipe: cada empresa pode ter até <strong>5 usuários</strong> (você + 4 colaboradores). Quem você cadastrar aqui entra com o e-mail e a senha que você criar e mexe no estoque da sua empresa — mas <strong>não</strong> vê esta área nem nada da gestão do sistema.</p>
+      <p id="colContagem" class="hint"></p>
+      <div id="listaColaboradores"></div>
+      <form id="formColaborador" class="card">
+        <h3>➕ Adicionar colaborador</h3>
+        <label>Nome *
+          <input id="colNome" required placeholder="Ex.: Carlos Silva" autocomplete="off">
+        </label>
+        <label>E-mail (será o login) *
+          <input id="colEmail" type="email" required autocomplete="off" placeholder="carlos@empresa.com">
+        </label>
+        <label>Senha *
+          <input id="colSenha" type="password" required autocomplete="new-password" placeholder="Pelo menos 6 caracteres">
+        </label>
+        <p id="colErro" class="hint error hidden"></p>
+        <button type="submit" class="btn confirm">➕ ADICIONAR COLABORADOR</button>
+      </form>
     </section>
 
     <section id="tab-painel" class="tab-page">
