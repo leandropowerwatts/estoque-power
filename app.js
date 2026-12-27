@@ -22,6 +22,7 @@ let relatorio = null;         // relatorio_mes() do mês selecionado
 let relAno = null, relMes = null;
 let colaboradoresInfo = null; // listar_colaboradores() (só o dono)
 let fotoNova = null;          // data URL da foto escolhida no cadastro (null = sem mudança)
+let fotoGrandeNova = null;    // data URL da versão GRANDE da foto escolhida (pra ampliação)
 let fotoRemovida = false;     // true = tirar a foto atual ao salvar
 
 /* ---------- utilidades ---------- */
@@ -249,7 +250,7 @@ function renderEstoque(){
   if(!lista.length){ box.innerHTML = '<div class="card"><p class="hint">Nenhum produto encontrado.</p></div>'; return; }
   box.innerHTML = lista.map(p => `
     <div class="produto ${p.qtd === 0 ? 'sem' : (p.qtd <= p.minimo ? 'minimo' : '')}">
-      <div class="top"><span class="ident">${p.foto ? `<img class="foto-mini" src="${esc(p.foto)}" alt="">` : ''}<span><span class="cod">${esc(p.codigo)}</span> <span class="nome">${esc(p.nome)}</span></span></span><span class="qtd">${p.qtd} ${esc(p.unidade || 'un')}</span></div>
+      <div class="top"><span class="ident">${p.foto ? `<img class="foto-mini" data-pid="${p.id}" src="${esc(p.foto)}" alt="">` : ''}<span><span class="cod">${esc(p.codigo)}</span> <span class="nome">${esc(p.nome)}</span></span></span><span class="qtd">${p.qtd} ${esc(p.unidade || 'un')}</span></div>
       <div class="meta">Mín: ${p.minimo} · Máx: ${p.maximo} · Último movimento: há ${diasSemMovimento(p)} dia(s) ${statusTags(p)}</div>
       <div class="desc">${esc(p.descricao)}</div>
       <div class="acoes">
@@ -364,14 +365,14 @@ function renderRelatorio(){
   $('relTopSaidas').innerHTML = top.length ? top.map((t, i) => `
     <div class="rel-linha">
       <span class="rel-pos">${i + 1}º</span>
-      ${t.foto ? `<img class="foto-mini" src="${esc(t.foto)}" alt="">` : ''}
+      ${t.foto ? `<img class="foto-mini" data-pid="${t.produto_id}" src="${esc(t.foto)}" alt="">` : ''}
       <span class="info"><span class="cod">${esc(t.codigo)}</span> <span class="nome">${esc(t.nome)}</span><br><small class="hint">${t.num_saidas} saída(s) no mês</small></span>
       <span class="num">${t.total_saida} ${esc(t.unidade || 'un')}</span>
     </div>`).join('') : '<p class="hint">Nenhuma saída neste mês.</p>';
   const sem = relatorio.sem_movimento || [];
   $('relSemMovimento').innerHTML = sem.length ? sem.map(p => `
     <div class="rel-linha">
-      ${p.foto ? `<img class="foto-mini" src="${esc(p.foto)}" alt="">` : ''}
+      ${p.foto ? `<img class="foto-mini" data-pid="${p.produto_id}" src="${esc(p.foto)}" alt="">` : ''}
       <span class="info"><span class="cod">${esc(p.codigo)}</span> <span class="nome">${esc(p.nome)}</span><br><small class="hint">Último movimento: há ${diasSemMovimento({ ultimo_movimento_em: p.ultimo_movimento_em, criado_em: p.ultimo_movimento_em })} dia(s)</small></span>
       <span class="num">${p.qtd} ${esc(p.unidade || 'un')}</span>
     </div>`).join('') : '<p class="hint">Todos os produtos se moveram neste mês. 🎉</p>';
@@ -460,20 +461,35 @@ function validarCadastro(){
   erro.classList.add('hidden');
   return { codigo, nome, descricao, qtd, min, max, idEdicao: $('fId').value || null };
 }
-/* foto do produto: reduz no aparelho para no máx. 200px (JPEG leve) antes de enviar */
+/* foto do produto: gera DUAS versões no aparelho antes de enviar —
+   a miniatura (máx. 200px, JPEG leve, é a que a lista carrega) e a GRANDE
+   (até ~1000px, pra foto ampliada ter detalhe de verdade). Se a grande
+   passar do teto do servidor (600 mil caracteres), o aparelho reduz a
+   qualidade e o tamanho até caber; se mesmo assim não couber, fica sem
+   a grande e a ampliação usa a miniatura. */
+function reduzirFoto(img, max, qualidade){
+  const escala = Math.min(1, max / Math.max(img.width, img.height));
+  const w = Math.max(1, Math.round(img.width * escala));
+  const h = Math.max(1, Math.round(img.height * escala));
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  cv.getContext('2d').drawImage(img, 0, 0, w, h);
+  return cv.toDataURL('image/jpeg', qualidade);
+}
 function processarFotoProduto(file){
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-      const max = 200;
-      const escala = Math.min(1, max / Math.max(img.width, img.height));
-      const w = Math.max(1, Math.round(img.width * escala));
-      const h = Math.max(1, Math.round(img.height * escala));
-      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-      cv.getContext('2d').drawImage(img, 0, 0, w, h);
+      const mini = reduzirFoto(img, 200, 0.72);
+      let grande = '';
+      const tentativas = [[1000, 0.8], [1000, 0.68], [850, 0.68], [700, 0.62], [550, 0.6], [400, 0.6]];
+      for(const [max, q] of tentativas){
+        grande = reduzirFoto(img, max, q);
+        if(grande.length <= 590000) break;
+      }
+      if(grande.length > 590000) grande = '';
       URL.revokeObjectURL(url);
-      resolve(cv.toDataURL('image/jpeg', 0.72));
+      resolve({ mini, grande });
     };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Não consegui ler essa imagem.')); };
     img.src = url;
@@ -483,38 +499,50 @@ function mostrarFotoPreview(src){
   if(src){ $('fotoPreview').src = src; $('fotoBox').classList.remove('hidden'); }
   else { $('fotoPreview').removeAttribute('src'); $('fotoBox').classList.add('hidden'); }
 }
-/* ===== Foto ampliada (lightbox): tocar numa miniatura do Estoque/Relatório abre a foto inteira grande ===== */
-function abrirFotoAmpliada(src){
+/* ===== Foto ampliada (lightbox): tocar numa miniatura do Estoque/Relatório abre a foto quase em tela cheia.
+   Abre já com a miniatura e busca a versão GRANDE daquele produto no servidor
+   (a lista não carrega a grande, pra continuar leve); quando ela chega, troca.
+   Produto sem foto grande fica com a miniatura mesmo. ===== */
+let fotoAmpliadaPid = null;
+function abrirFotoAmpliada(src, pid){
   if(!src) return;
+  fotoAmpliadaPid = pid || null;
   $('fotoLightboxImg').src = src;
   $('fotoLightbox').classList.remove('hidden');
+  if(pid){
+    rpc('foto_grande_produto', { p_id: pid }).then(r => {
+      if(fotoAmpliadaPid === pid && r && r.foto_grande) $('fotoLightboxImg').src = r.foto_grande;
+    }).catch(() => {});
+  }
 }
 function fecharFotoAmpliada(){
+  fotoAmpliadaPid = null;
   $('fotoLightbox').classList.add('hidden');
   $('fotoLightboxImg').removeAttribute('src');
 }
 document.addEventListener('click', e => {
   const mini = e.target && e.target.closest ? e.target.closest('img.foto-mini') : null;
-  if(mini) abrirFotoAmpliada(mini.getAttribute('src'));
+  if(mini) abrirFotoAmpliada(mini.getAttribute('src'), mini.getAttribute('data-pid'));
 });
 $('fotoLightboxFechar').addEventListener('click', fecharFotoAmpliada);
 $('fotoLightbox').addEventListener('click', e => { if(e.target === e.currentTarget) fecharFotoAmpliada(); });
 function limparFotoForm(){
-  fotoNova = null; fotoRemovida = false;
+  fotoNova = null; fotoGrandeNova = null; fotoRemovida = false;
   $('fFoto').value = '';
   mostrarFotoPreview(null);
 }
 $('fFoto').addEventListener('change', async e => {
   const f = e.target.files[0]; if(!f) return;
   try{
-    fotoNova = await processarFotoProduto(f);
+    const r = await processarFotoProduto(f);
+    fotoNova = r.mini; fotoGrandeNova = r.grande;
     fotoRemovida = false;
     mostrarFotoPreview(fotoNova);
   }catch(err){ toast('⚠️ ' + err.message, 3600); }
   e.target.value = '';
 });
 $('btnRemoverFoto').addEventListener('click', () => {
-  fotoNova = null; fotoRemovida = true;
+  fotoNova = null; fotoGrandeNova = null; fotoRemovida = true;
   $('fFoto').value = '';
   mostrarFotoPreview(null);
 });
@@ -528,7 +556,7 @@ $('formCadastro').addEventListener('submit', async e => {
     });
     // foto é um complemento: se ela falhar, o produto continua salvo
     if(fotoNova || fotoRemovida){
-      try{ await rpc('salvar_foto_produto', { p_id: prod.id, p_foto: fotoNova || '' }); }
+      try{ await rpc('salvar_fotos_produto', { p_id: prod.id, p_foto: fotoNova || '', p_foto_grande: fotoNova ? (fotoGrandeNova || '') : '' }); }
       catch(errFoto){ toast('⚠️ Produto salvo, mas a foto não entrou: ' + msgErro(errFoto), 4200); }
     }
     await recarregarTudo();
@@ -545,7 +573,7 @@ function editarProduto(id){
   $('fId').value = p.id; $('fCodigo').value = p.codigo; $('fNome').value = p.nome;
   $('fDescricao').value = p.descricao; $('fQtd').value = p.qtd; $('fMin').value = p.minimo; $('fMax').value = p.maximo;
   $('fUnidade').value = p.unidade || 'un';
-  fotoNova = null; fotoRemovida = false; $('fFoto').value = '';
+  fotoNova = null; fotoGrandeNova = null; fotoRemovida = false; $('fFoto').value = '';
   mostrarFotoPreview(p.foto || null);
   $('btnCancelarEdicao').classList.remove('hidden');
   trocarAba('cadastro'); window.scrollTo({ top: 0, behavior: 'smooth' });

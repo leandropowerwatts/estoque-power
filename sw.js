@@ -1,5 +1,5 @@
 /* Estoque Fácil — service worker: guarda só a casca do app (os dados vivem no servidor) */
-const CACHE = 'ef-v3-v4';
+const CACHE = 'ef-v3-v5';
 const CASCA = ['./', './index.html', './style.css', './app.js', './qr.js',
                './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
