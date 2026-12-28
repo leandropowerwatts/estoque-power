@@ -440,6 +440,21 @@
   <button type="button" id="fotoLightboxFechar" class="fechar" aria-label="Fechar foto ampliada">✕</button>
   <img id="fotoLightboxImg" alt="Foto ampliada do produto">
 </div>
+
+<!-- ===== Chat de suporte (Caju) — automático, regras locais ===== -->
+<button id="chatBtn" class="chat-btn hidden" aria-label="Abrir o chat de suporte">💬 Suporte</button>
+<div id="chatPanel" class="chat-panel hidden" role="dialog" aria-label="Chat de suporte com o Caju">
+  <div class="chat-head">
+    <div class="chat-quem"><strong>💬 Caju</strong><small>suporte do Estoque Fácil</small></div>
+    <button type="button" id="chatFechar" class="chat-fechar" aria-label="Fechar o chat">✕</button>
+  </div>
+  <div id="chatMsgs" class="chat-msgs"></div>
+  <div id="chatChips" class="chat-chips" aria-label="Assuntos do suporte"></div>
+  <form id="chatForm" class="chat-form">
+    <input id="chatInput" type="text" placeholder="Escreva sua dúvida..." autocomplete="off" maxlength="300" aria-label="Escreva sua dúvida">
+    <button type="submit" class="btn primary chat-enviar" aria-label="Enviar mensagem">➤</button>
+  </form>
+</div>
 <script src="qr.js"></script>
 <script src="app.js"></script>
 </body>

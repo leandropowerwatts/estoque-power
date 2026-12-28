@@ -88,6 +88,10 @@ function mostrarTela(id){
   document.querySelectorAll('.tela').forEach(t => t.classList.toggle('active', t.id === id));
   window.scrollTo({ top: 0 });
   showError('');
+  // o chat de suporte só aparece na área logada do usuário
+  const logado = (id === 'tela-app' || id === 'tela-renovacao');
+  $('chatBtn').classList.toggle('hidden', !logado);
+  if(!logado) $('chatPanel').classList.add('hidden');
 }
 function carregando(on){ $('carregando').classList.toggle('hidden', !on); }
 
@@ -1100,3 +1104,161 @@ if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catc
 carregarSessao();
 if(sessao){ rotear(); }
 else { mostrarTela('tela-login'); verificarSetup(); }
+
+/* ================= CHAT DE SUPORTE (Caju) =================
+   Atendimento 100% automático e determinístico: regras e fluxos locais,
+   sem nenhuma chamada externa. Só responde o que o sistema faz de verdade;
+   o que não estiver coberto, encaminha pro suporte humano.
+   O bloco entre CHAT-PURO-INICIO e CHAT-PURO-FIM é lógica pura (sem DOM),
+   pra poder ser testado fora do navegador. */
+/* CHAT-PURO-INICIO */
+const CHAT_WHATS = "(15) 98807-9550";
+const CHAT_WHATS_LINK = "https://wa.me/5515988079550";
+const CHAT_EMAIL = "contato@powerwattsoficial.com";
+const CHAT_ACAO_WHATS = [{ rotulo: "📲 Chamar no WhatsApp", href: CHAT_WHATS_LINK, classe: "" }];
+const CHAT_ACAO_HUMANO = [
+  { rotulo: "📲 Chamar no WhatsApp", href: CHAT_WHATS_LINK, classe: "" },
+  { rotulo: "✉️ Enviar e-mail", href: "mailto:" + CHAT_EMAIL, classe: "email" }
+];
+const CHAT_SAUDACAO = "Oi! Eu sou o Caju, do suporte do Estoque Fácil. 😊\nPosso te ajudar com cadastro, teste grátis, produtos, etiquetas, entradas e saídas, relatórios e muito mais.\nToque num assunto aqui embaixo ou escreva sua dúvida que eu te respondo na hora.";
+const CHAT_TOPICOS = [
+  { id: "cadastro", rotulo: "📝 Cadastro e aprovação",
+    chaves: ["cadastro", "cadastrar", "criar conta", "nova conta", "nova empresa", "aprovacao", "aprovado", "aprovarem", "analise", "comecar", "registrar empresa", "quanto demora"],
+    resposta: "Funciona assim: na tela de entrada, toque em “Criar conta da empresa” e preencha os dados da empresa e do responsável.\nDepois o cadastro passa por uma aprovação rápida da nossa equipe — é só aguardar.\nQuando for aprovado, entre com seu e-mail e senha: é aí que começam os seus 30 dias grátis. 🎁" },
+  { id: "assinatura", rotulo: "🎁 Teste grátis e assinatura",
+    chaves: ["teste", "gratis", "30 dias", "assinatura", "assinar", "preco", "quanto custa", "valor", "mensalidade", "29", "pagar", "pagamento", "pix", "asaas", "renovar", "renovacao", "venceu", "vencimento", "vencida", "pausado", "pausada", "bloqueado", "bloqueada", "fatura", "cobranca", "automatico"],
+    resposta: "Você tem 30 dias grátis pra testar tudo, sem pagar nada. 🎁\nDepois, a assinatura é R$ 29,90/mês, no Pix automático.\nQuando o teste termina (ou a assinatura vence), aparece a tela de renovação com o QR Code do Pix e o código copia e cola — pagou, o acesso libera sozinho em poucos minutos.\nE pode ficar tranquilo: se ficar um tempo sem pagar, seus dados NÃO são apagados. O acesso só pausa até a renovação. 🙂" },
+  { id: "produto", rotulo: "📦 Cadastrar produto",
+    chaves: ["cadastrar produto", "novo produto", "produto novo", "adicionar produto", "produto", "produtos", "codigo", "foto", "minimo", "maximo", "editar", "excluir produto", "apagar produto", "unidade", "descricao"],
+    resposta: "É pela aba “➕ Cadastro”: preencha o código (ex.: A01), o nome, a descrição, a unidade, a quantidade atual e o estoque mínimo e máximo.\nSe quiser, dá pra colocar uma foto do produto — tirada na hora ou da galeria. Depois é só salvar.\nPra corrigir ou apagar um produto, abra a aba “📋 Estoque”, ache o produto e toque nele pra editar." },
+  { id: "etiqueta", rotulo: "🏷️ Etiqueta e QR Code",
+    chaves: ["etiqueta", "etiquetas", "imprimir", "impressora", "nelko", "pm260", "qr", "codigo de barras", "baixar imagem", "png", "50x30", "50 por 30"],
+    resposta: "Ao salvar um produto, o sistema gera a etiqueta de 50×30 mm com o QR Code e o código bem grande.\nVocê pode: 📲 enviar a imagem direto pro app da impressora Nelko (PM260), ⬇️ baixar a imagem em PNG, ou 🖨️ imprimir pelo navegador.\nA etiqueta aparece na aba “➕ Cadastro”, logo depois de salvar o produto." },
+  { id: "mover", rotulo: "🔄 Entrada e saída (QR)",
+    chaves: ["entrada", "saida", "tirar", "colocar", "movimentar", "movimentacao", "ler qr", "qr code", "dar saida", "camera", "escanear", "desfazer", "dar baixa", "baixar estoque", "vendi", "vendeu", "chegou mercadoria"],
+    resposta: "É na aba “🔄 Tirar/Colocar”: escolha TIRAR (saída) ou COLOCAR (entrada), digite o código da etiqueta ou toque em “📷 Ler QR Code” pra ler com a câmera do celular.\nConfira a prévia do saldo e toque em confirmar.\nErrou a quantidade? Logo depois dá pra tocar em “↩️ Desfazer última movimentação” que volta tudo como estava." },
+  { id: "reposicao", rotulo: "🔔 Estoque mínimo e reposição",
+    chaves: ["reposicao", "repor", "pedido", "pedidos", "faltando", "acabou", "alerta", "peca pronta", "producao", "produzir", "fabricar", "comprar mais"],
+    resposta: "Quando a quantidade de um produto bate no mínimo que você cadastrou, o sistema monta sozinho o pedido de reposição na aba “🏭 Pedidos” — a quantidade é o máximo menos o estoque atual.\nQuando a peça ficar pronta, toque em “Peça pronta” no pedido que o estoque é atualizado na hora.\nAssim você não precisa ficar conferindo produto por produto. 😉" },
+  { id: "avisos", rotulo: "⏰ Produto parado (Avisos)",
+    chaves: ["avisos", "aviso", "parado", "parados", "parada", "90 dias", "encalhado", "encalhada", "nao vende", "sem saida", "promocao", "dispensar"],
+    resposta: "Na aba “🔔 Avisos”, o sistema mostra os produtos sem nenhuma saída há mais de 90 dias — produto parado é dinheiro parado. 💸\nA sugestão é fazer uma promoção, retrabalhar o item ou parar de manter ele em estoque.\nJá resolveu? Toque em “Dispensar aviso” que ele some e só volta depois de mais 30 dias.\nNa aba “🏷️ Promoção” você também acompanha o que está parado há mais de 30 dias." },
+  { id: "relatorio", rotulo: "📊 Relatório do mês",
+    chaves: ["relatorio", "relatorios", "resumo do mes", "mensal", "quanto vendeu", "mais saiu", "mais sairam", "sairam", "campeoes", "movimento do mes", "ver o mes"],
+    resposta: "Na aba “📊 Relatório” você vê o mês inteiro: total de entradas, de saídas e de peças produzidas, os 10 produtos que mais saíram e os que não tiveram nenhuma movimentação.\nDá pra olhar os meses anteriores com os botões “◀ Anterior” e “Seguinte ▶”." },
+  { id: "colaboradores", rotulo: "👥 Colaboradores",
+    chaves: ["colaborador", "colaboradores", "funcionario", "funcionarios", "meu funcionario", "equipe", "usuario", "usuarios", "adicionar pessoa", "convidar", "limite de usuarios", "empregado", "ajudante"],
+    resposta: "O dono da empresa pode cadastrar até 5 usuários no total (ele + 4 colaboradores), na aba “👥 Colaboradores” — é só nome, e-mail e senha.\nO colaborador entra pela mesma tela de login e mexe no estoque normalmente; só não vê a aba Colaboradores nem a gestão da conta.\nNa mesma aba, o dono troca a senha de um colaborador ou remove o acesso dele na hora." },
+  { id: "senha", rotulo: "🔑 Esqueci minha senha",
+    chaves: ["senha", "esqueci", "recuperar", "nao consigo entrar", "nao entra", "login", "acesso negado", "trocou de aparelho", "trocar de celular", "perdi o acesso"],
+    resposta: "Se você é colaborador, quem troca a sua senha é o dono da empresa, na aba “👥 Colaboradores” — pede pra ele que é rapidinho.\nSe você é o dono e não consegue entrar, chama a gente no suporte que a gente resolve pra você.\nE um cuidado: nunca compartilhe sua senha com ninguém, tá? 🔒",
+    acoes: CHAT_ACAO_WHATS },
+  { id: "aparelhos", rotulo: "📱 Celular e computador",
+    chaves: ["celular", "computador", "notebook", "tablet", "instalar", "aplicativo", "android", "iphone", "ios", "funciona", "aparelho", "tela inicial", "navegador"],
+    resposta: "Funciona nos dois: é só abrir o endereço do sistema no navegador do celular ou do computador e entrar com seu e-mail e senha.\nNo celular, dá pra instalar como aplicativo: toque em “Instalar o app” quando o aviso aparecer, ou abra o menu do navegador e escolha “Adicionar à tela inicial”.\nSeus dados ficam salvos no servidor — você entra de qualquer aparelho e vê o mesmo estoque, sempre atualizado." },
+  { id: "backup", rotulo: "💾 Backup dos dados",
+    chaves: ["backup", "exportar", "importar", "copia de seguranca", "perder os dados", "perder dados", "salvar os dados", "seguranca dos dados"],
+    resposta: "Na aba “➕ Cadastro”, lá embaixo, tem a área de backup: dá pra exportar tudo (em arquivo ou em texto) e importar de volta quando precisar.\nRecomendo exportar de vez em quando e guardar o arquivo num lugar seguro.\nMas pode ficar tranquilo: seus dados ficam salvos no servidor, mesmo se você trocar de celular. 🙂" },
+  { id: "humano", rotulo: "🙋 Falar com uma pessoa",
+    chaves: ["humano", "pessoa", "atendente", "suporte", "ajuda", "telefone", "whatsapp", "email", "e-mail", "contato", "falar com", "problema", "erro", "bug", "travou", "nao funciona", "reclamacao"],
+    resposta: "Claro! Se preferir falar com uma pessoa da nossa equipe, chama no WhatsApp " + CHAT_WHATS + " ou pelo e-mail " + CHAT_EMAIL + " — em dias úteis, das 8h às 17h30.\nConta pra gente o que está acontecendo que a gente te ajuda. 🙋",
+    acoes: CHAT_ACAO_HUMANO }
+];
+const CHAT_FALLBACK = "Hmm, essa eu não sei te responder por aqui — e prefiro não chutar pra não te passar informação errada. 🙈\nDeixa eu te passar pro nosso suporte: chama no WhatsApp " + CHAT_WHATS + " ou pelo e-mail " + CHAT_EMAIL + " que uma pessoa da equipe te ajuda.\nOu, se preferir, toque num dos assuntos aqui embaixo que eu te explico na hora.";
+function chatNormalizar(s){
+  return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+}
+function chatResponder(texto){
+  const t = " " + chatNormalizar(texto) + " ";
+  if(!t.trim()) return null;
+  if(/^( oi| ola| opa| ei| bom dia| boa tarde| boa noite| e ai) /.test(t) || t.trim() === "oi" || t.trim() === "ola")
+    return { id: "saudacao", texto: CHAT_SAUDACAO };
+  if(t.includes(" obrigado ") || t.includes(" obrigada ") || t.includes(" valeu "))
+    return { id: "obrigado", texto: "Por nada! 😊 Se precisar de mais alguma coisa do estoque, é só chamar. Estou por aqui." };
+  let melhor = null, melhorPontos = 0;
+  for(const top of CHAT_TOPICOS){
+    let pontos = 0;
+    for(const chave of top.chaves){
+      if(t.includes(" " + chave + " ") || t.includes(" " + chave)) pontos += chave.includes(" ") ? 2 : 1;
+    }
+    if(pontos > melhorPontos){ melhorPontos = pontos; melhor = top; }
+  }
+  if(melhor && melhorPontos > 0) return { id: melhor.id, texto: melhor.resposta, acoes: melhor.acoes || null };
+  return { id: "fallback", texto: CHAT_FALLBACK, acoes: CHAT_ACAO_HUMANO };
+}
+function chatTopicoPorId(id){
+  const top = CHAT_TOPICOS.find(x => x.id === id);
+  return top ? { id: top.id, texto: top.resposta, acoes: top.acoes || null } : null;
+}
+/* CHAT-PURO-FIM */
+
+/* ---------- interface do chat ---------- */
+let chatIniciado = false;
+let chatDigitandoEl = null;
+function chatAddMsg(quem, texto, acoes){
+  const box = $("chatMsgs");
+  const div = document.createElement("div");
+  div.className = "chat-msg " + quem;
+  div.innerHTML = esc(texto).replace(/\n/g, "<br>");
+  if(acoes && acoes.length){
+    const linha = document.createElement("div");
+    linha.className = "chat-acoes";
+    for(const a of acoes){
+      const link = document.createElement("a");
+      link.href = a.href; link.textContent = a.rotulo;
+      if(a.classe) link.className = a.classe;
+      if(/^https?:/.test(a.href)){ link.target = "_blank"; link.rel = "noopener"; }
+      linha.appendChild(link);
+    }
+    div.appendChild(linha);
+  }
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  return div;
+}
+function chatMostrarDigitando(){
+  chatDigitandoEl = chatAddMsg("caju digitando", "Caju está digitando…");
+}
+function chatEsconderDigitando(){
+  if(chatDigitandoEl){ chatDigitandoEl.remove(); chatDigitandoEl = null; }
+}
+function chatEntregar(resp){
+  chatMostrarDigitando();
+  setTimeout(() => { chatEsconderDigitando(); if(resp) chatAddMsg("caju", resp.texto, resp.acoes); }, 450);
+}
+function chatRenderChips(){
+  const box = $("chatChips");
+  box.innerHTML = "";
+  for(const top of CHAT_TOPICOS){
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chat-chip"; b.textContent = top.rotulo;
+    b.addEventListener("click", () => { chatAddMsg("eu", top.rotulo); chatEntregar(chatTopicoPorId(top.id)); });
+    box.appendChild(b);
+  }
+}
+function chatAbrir(){
+  $("chatPanel").classList.remove("hidden");
+  $("chatBtn").classList.add("hidden");
+  if(!chatIniciado){
+    chatIniciado = true;
+    chatRenderChips();
+    chatEntregar({ texto: CHAT_SAUDACAO });
+  }
+  setTimeout(() => { try{ $("chatInput").focus({ preventScroll: true }); }catch(e){} }, 60);
+}
+function chatFecharPanel(){
+  $("chatPanel").classList.add("hidden");
+  const telaApp = $("tela-app").classList.contains("active") || $("tela-renovacao").classList.contains("active");
+  $("chatBtn").classList.toggle("hidden", !telaApp);
+}
+$("chatBtn").addEventListener("click", chatAbrir);
+$("chatFechar").addEventListener("click", chatFecharPanel);
+$("chatForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const campo = $("chatInput");
+  const texto = campo.value.trim();
+  if(!texto) return;
+  campo.value = "";
+  chatAddMsg("eu", texto);
+  chatEntregar(chatResponder(texto));
+});
